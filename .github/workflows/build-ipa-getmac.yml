@@ -1,0 +1,38 @@
+name: Build Skydive iOS 27 IPA (GetMac)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios-build:
+    runs-on: getmac-tahoe-rc
+    timeout-minutes: 85
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Xcode and iOS SDK
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: Prepare build tools
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          command -v rg >/dev/null || brew install ripgrep
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+            sh /tmp/rustup-init.sh -y --profile minimal --no-modify-path
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build unsigned iOS device app
+        run: bash Scripts/build-macos.sh
+      - name: Upload unsigned IPA
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Skydive-iOS27-unsigned
+          path: .build/cell-use-demo-unsigned.ipa
+          include-hidden-files: true
+          if-no-files-found: error
